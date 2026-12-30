@@ -1,10 +1,17 @@
+
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scan } from './scanner.js';
 
 export function verify() {
-  const packagePath = path.join(process.cwd(), 'package.json');
+  const root = process.cwd();
+  const packagePath = path.join(root, 'package.json');
+
+  if (!fs.existsSync(packagePath)) {
+    throw new Error(`package.json not found in ${root}`);
+  }
+
   const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
   const required = ['test', 'lint', 'typecheck'];
   const scripts = pkg.scripts || {};
@@ -13,7 +20,7 @@ export function verify() {
     ok: true,
     timestamp: new Date().toISOString(),
     checks: {},
-    suppressionCount: scan(process.cwd()).length,
+    suppressionCount: scan(root).length,
     limitations: [
       'Deleted-test detection requires a recorded pre-fix test baseline.',
       'New-suppression detection requires a recorded pre-fix suppression baseline.',
@@ -27,22 +34,27 @@ export function verify() {
         status: 'missing',
         message: `npm script "${name}" is not defined`
       };
+
+      report.ok = false;
       continue;
     }
 
     try {
       execFileSync('npm', ['run', name], {
-        cwd: process.cwd(),
+        cwd: root,
         stdio: 'inherit',
         timeout: 120000
       });
 
-      report.checks[name] = { status: 'passed' };
+      report.checks[name] = {
+        status: 'passed'
+      };
     } catch (error) {
       report.checks[name] = {
         status: 'failed',
         message: error.message
       };
+
       report.ok = false;
     }
   }

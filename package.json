@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "node test/scanner.test.js",
-    "lint": "echo 'No linter available in this environment' && true",
-    "typecheck": "echo 'No TypeScript compiler available in this environment' && true",
+    "lint": "eslint src test",
+    "typecheck": "tsc --noEmit",
     "scan": "node src/cli.js scan .",
     "plan": "node src/cli.js plan .",
     "status": "node src/cli.js status",
@@ -20,5 +20,10 @@
     "@future-agi/omega-core": "^1.9.0",
     "@future-agi/omega-memory": "^1.9.0",
     "@future-agi/omega-sdk": "^1.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "typescript": "^7.1.2"
   }
 }
