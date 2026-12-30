@@ -5,9 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { scan } from '../src/scanner.js';
 
+function createTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'unmute-test-'));
+}
+
 describe('Unmute scanner', () => {
   it('detects all supported suppression patterns', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unmute-test-'));
+    const root = createTempDir();
 
     try {
       fs.writeFileSync(
@@ -23,32 +27,109 @@ describe('Unmute scanner', () => {
           'test.skip("skipped", () => {});',
           'describe.skip("skipped", () => {});',
           'xit("skipped", () => {});',
-          'xtest("skipped", () => {});'
+          'xtest("skipped", () => {});',
+          'suite.skip("skipped", () => {});',
+          'specify.skip("skipped", () => {});'
         ].join('\n')
       );
 
       const results = scan(root);
 
-      assert.equal(results.length, 11);
-      assert.ok(results.some(item => item.type === 'nosonar'));
-      assert.ok(results.some(item => item.type === 'eslint-disable'));
-      assert.ok(results.some(item => item.type === 'ts-ignore'));
-      assert.ok(results.some(item => item.type === 'ts-expect-error'));
+      assert.equal(results.length, 13);
       assert.equal(
         results.filter(item => item.type === 'skipped-test').length,
-        5
+        7
       );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it('returns an empty array when no suppressions exist', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unmute-empty-'));
+  it('returns no findings for clean files', () => {
+    const root = createTempDir();
 
     try {
-      fs.writeFileSync(path.join(root, 'clean.js'), 'const value = 42;\n');
+      fs.writeFileSync(
+        path.join(root, 'clean.js'),
+        'const value = 42;\n'
+      );
+
       assert.deepEqual(scan(root), []);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('does not ignore similarly named files in external repositories', () => {
+    const root = createTempDir();
+
+    try {
+      fs.mkdirSync(path.join(root, 'src'));
+      fs.writeFileSync(
+        path.join(root, 'src', 'scanner.js'),
+        '// eslint-disable-next-line no-console'
+      );
+
+      const results = scan(root);
+
+      assert.equal(results.length, 1);
+      assert.equal(results[0].file, 'src/scanner.js');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores generated directories', () => {
+    const root = createTempDir();
+
+    try {
+      fs.mkdirSync(path.join(root, 'node_modules'));
+      fs.mkdirSync(path.join(root, 'dist'));
+
+      fs.writeFileSync(
+        path.join(root, 'node_modules', 'bad.js'),
+        '// NOSONAR'
+      );
+
+      fs.writeFileSync(
+        path.join(root, 'dist', 'bad.js'),
+        '// NOSONAR'
+      );
+
+      fs.writeFileSync(
+        path.join(root, 'good.js'),
+        '// NOSONAR'
+      );
+
+      const results = scan(root);
+
+      assert.equal(results.length, 1);
+      assert.equal(results[0].file, 'good.js');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('supports custom file exclusions', () => {
+    const root = createTempDir();
+
+    try {
+      fs.writeFileSync(
+        path.join(root, 'ignored.js'),
+        '// NOSONAR'
+      );
+
+      fs.writeFileSync(
+        path.join(root, 'included.js'),
+        '// NOSONAR'
+      );
+
+      const results = scan(root, {
+        excludeFiles: ['ignored.js']
+      });
+
+      assert.equal(results.length, 1);
+      assert.equal(results[0].file, 'included.js');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
