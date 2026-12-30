@@ -126,7 +126,9 @@ function main() {
     }
 
     case 'verify': {
-      const result = verify();
+      validateTarget(target);
+
+      const result = verify(target);
 
       logEvent('verify', {
         target,
@@ -144,7 +146,7 @@ function main() {
 
     default:
       console.log(
-        'Unmute commands: scan [directory] | plan [directory] | status [directory] | verify'
+        'Unmute commands: scan [directory] | plan [directory] | status [directory] | verify [directory]'
       );
 
       process.exitCode = command ? 1 : 0;
